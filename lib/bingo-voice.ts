@@ -52,7 +52,8 @@ export function playWinnerMusic() {
   clearInterval(musicFade);
   audio.src = WINNER_MUSIC;
   audio.currentTime = 0;
-  audio.volume = playing ? MUSIC_DUCKED : MUSIC_VOLUME;
+  // Com narração tocando ou na fila, já entra baixa (sem estouro no começo).
+  audio.volume = playing || queue.length ? MUSIC_DUCKED : MUSIC_VOLUME;
   audio.play().catch(() => {});
 }
 
@@ -135,8 +136,8 @@ export function speakBall(number: number) {
 export function speakPrize(line: number) {
   const file = line === 3 ? "win_bingo.mp3" : line === 2 ? "win_line2.mp3" : line === 1 ? "win_line1.mp3" : "";
   if (!file) return;
-  playWinnerMusic();
   enqueue({ kind: "prize", src: `/audio/${DIR}/${file}` });
+  playWinnerMusic();
 }
 
 /** Para a narração. `keepMusic`: deixa a trilha de ganhador terminar (ex.: fim do sorteio). */
