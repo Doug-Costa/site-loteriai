@@ -8,7 +8,7 @@ import { LiveNextDraw } from "@/components/live-buy-modal";
 import { api } from "@/lib/api";
 import { t, tf, money, LOCALE } from "@/lib/i18n";
 import { THEME_ID, theme } from "@/lib/theme";
-import { speakBall, speakPrize, stopVoice, unlockVoice } from "@/lib/bingo-voice";
+import { playWinnerMusic, speakBall, speakPrize, stopVoice, unlockVoice } from "@/lib/bingo-voice";
 
 const SOUND_PREF_KEY = "bingo_live_sound";
 
@@ -250,6 +250,7 @@ export default function LivePage() {
           recordJackpot(winners, paidAmount, true);
           const ownIds = new Set(cardsRef.current.map(card => card.ticketId));
           const mine = winners.some(winner => ownIds.has(String(winner.ticketId || "").split("_")[0]));
+          if (soundOnRef.current) playWinnerMusic();
           showWinner({ title: mine ? t("VOCÊ GANHOU O JACKPOT!") : t("JACKPOT!"), subtitle: winners.length > 1 ? t("JACKPOT DIVIDIDO!") : mine ? t("PARABÉNS, O ACUMULADO É SEU!") : t("O ACUMULADO SAIU!"), winners, jackpotAmount: paidAmount, jackpot: true, split: winners.length > 1, mine }, 12000);
         }
         if (type === "jackpot_info") setJackpot(Number(data.currentAmount || 0) + Number(data.baseAmount || 0));

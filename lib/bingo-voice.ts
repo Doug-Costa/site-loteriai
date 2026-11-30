@@ -8,7 +8,58 @@
 import { theme } from "./theme";
 
 const DIR = theme.language === "es" ? "es" : "pt-br";
+const WINNER_MUSIC = `/audio/${DIR}/${DIR === "es" ? "winner_es.mp3" : "winner_br.mp3"}`;
 const MAX_SOUND_MS = 6000; // proteção caso 'ended' nunca dispare
+
+// Trilha de ganhador: player separado da voz, por baixo dela. Abaixa (ducking)
+// enquanto a narração fala e volta depois; nunca sobe acima da voz.
+const MUSIC_VOLUME = 0.55;
+const MUSIC_DUCKED = 0.18;
+const MUSIC_FADE_OUT_MS = 1200;
+let music: HTMLAudioElement | null = null;
+let musicFade: ReturnType<typeof setInterval> | undefined;
+
+function rampMusic(to: number, ms = 250, then?: () => void) {
+  const audio = music;
+  if (!audio) return;
+  clearInterval(musicFade);
+  const from = audio.volume;
+  const steps = Math.max(1, Math.round(ms / 40));
+  let i = 0;
+  musicFade = setInterval(() => {
+    i++;
+    audio.volume = Math.min(1, Math.max(0, from + (to - from) * (i / steps)));
+    if (i >= steps) {
+      clearInterval(musicFade);
+      musicFade = undefined;
+      then?.();
+    }
+  }, 40);
+}
+
+function musicActive() {
+  return !!music && !music.paused && !music.ended;
+}
+
+function duckMusic(talking: boolean) {
+  if (musicActive()) rampMusic(talking ? MUSIC_DUCKED : MUSIC_VOLUME);
+}
+
+/** Toca a trilha de ganhador (linha, cartela cheia, jackpot). Se já estiver tocando, continua. */
+export function playWinnerMusic() {
+  if (musicActive()) return;
+  const audio = (music ??= new Audio());
+  clearInterval(musicFade);
+  audio.src = WINNER_MUSIC;
+  audio.currentTime = 0;
+  audio.volume = playing ? MUSIC_DUCKED : MUSIC_VOLUME;
+  audio.play().catch(() => {});
+}
+
+function stopWinnerMusic() {
+  if (!musicActive()) return;
+  rampMusic(0, MUSIC_FADE_OUT_MS, () => music?.pause());
+}
 
 type Clip = { kind: "ball" | "prize"; src: string };
 
@@ -37,8 +88,10 @@ function playNext() {
     audio.removeEventListener("error", finish);
     finishCurrent = null;
     playing = false;
+    if (!queue.length) duckMusic(false);
     playNext();
   };
+  duckMusic(true);
   const guard = setTimeout(finish, MAX_SOUND_MS);
   finishCurrent = finish;
   audio.addEventListener("ended", finish);
@@ -67,6 +120,12 @@ export function unlockVoice() {
     playNext();
   };
   audio.play().then(done, done);
+  // A trilha usa outro player: libera ele também no mesmo toque.
+  const m = (music ??= new Audio());
+  m.muted = true;
+  m.src = WINNER_MUSIC;
+  const mDone = () => { m.pause(); m.currentTime = 0; m.muted = false; };
+  m.play().then(mDone, mDone);
 }
 
 export function speakBall(number: number) {
@@ -75,11 +134,15 @@ export function speakBall(number: number) {
 
 export function speakPrize(line: number) {
   const file = line === 3 ? "win_bingo.mp3" : line === 2 ? "win_line2.mp3" : line === 1 ? "win_line1.mp3" : "";
-  if (file) enqueue({ kind: "prize", src: `/audio/${DIR}/${file}` });
+  if (!file) return;
+  playWinnerMusic();
+  enqueue({ kind: "prize", src: `/audio/${DIR}/${file}` });
 }
 
-export function stopVoice() {
+/** Para a narração. `keepMusic`: deixa a trilha de ganhador terminar (ex.: fim do sorteio). */
+export function stopVoice(opts?: { keepMusic?: boolean }) {
   queue = [];
   player?.pause();
   finishCurrent?.();
+  if (!opts?.keepMusic) stopWinnerMusic();
 }

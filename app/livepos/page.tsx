@@ -7,7 +7,7 @@ import { InnerShell } from "@/components/inner-shell";
 import { useApp } from "@/components/app-provider";
 import { api, checkDrawTicket, CheckDrawTicketResponse } from "@/lib/api";
 import { t, tf, money, LOCALE } from "@/lib/i18n";
-import { speakBall, speakPrize, stopVoice, unlockVoice } from "@/lib/bingo-voice";
+import { playWinnerMusic, speakBall, speakPrize, stopVoice, unlockVoice } from "@/lib/bingo-voice";
 import { PosLiveBoard } from "./pos-live-board";
 import type { CloseWinner } from "@/lib/top-winners";
 
@@ -357,6 +357,7 @@ function LivePosContent() {
           recordJackpot(winners, paidAmount, true);
           const ownIds = new Set(cardsRef.current.map(card => card.ticketId));
           const mine = winners.some(winner => ownIds.has(String(winner.ticketId || "").split("_")[0]));
+          if (soundOnRef.current) playWinnerMusic();
           showWinner({ title: mine ? t("VOCÊ GANHOU O JACKPOT!") : t("JACKPOT!"), subtitle: winners.length > 1 ? t("JACKPOT DIVIDIDO!") : mine ? t("PARABÉNS, O ACUMULADO É SEU!") : t("O ACUMULADO SAIU!"), winners, jackpotAmount: paidAmount, jackpot: true, split: winners.length > 1, mine }, 12000);
         }
         if (type === "jackpot_info") setJackpot(Number(data.currentAmount || 0) + Number(data.baseAmount || 0));
@@ -411,7 +412,7 @@ function LivePosContent() {
   else if (["STARTED", "IN_PROGRESS"].includes(checkStatus)) phase = "live";
   else phase = "lobby";
   phaseRef.current = phase;
-  useEffect(() => { if (phase !== "live") stopVoice(); }, [phase]);
+  useEffect(() => { if (phase !== "live") stopVoice({ keepMusic: true }); }, [phase]);
 
   // As cartelas só são conferidas com as bolas do sorteio do PRÓPRIO bilhete
   // (a sala pode estar transmitindo outro sorteio antes) e ficam congeladas no final.
