@@ -16,8 +16,16 @@ const MAX_SOUND_MS = 6000; // proteção caso 'ended' nunca dispare
 const MUSIC_VOLUME = 0.55;
 const MUSIC_DUCKED = 0.18;
 const MUSIC_FADE_OUT_MS = 1200;
+// Linhas 1 e 2: trilha curta (cobre a voz do prêmio, ~3,5s) para não atravessar as próximas bolas.
+// Cartela cheia / jackpot: trilha inteira (~15s), o sorteio acabou.
+const LINE_MUSIC_MS = 4500;
+const LINE_MUSIC_FADE_MS = 800;
 let music: HTMLAudioElement | null = null;
 let musicFade: ReturnType<typeof setInterval> | undefined;
+let musicCut: ReturnType<typeof setTimeout> | undefined;
+/** Trilha atual é a curta (linha 1/2): sai assim que a próxima bola for narrada. */
+let musicShort = false;
+let musicStartedAt = 0;
 
 function rampMusic(to: number, ms = 250, then?: () => void) {
   const audio = music;
@@ -45,24 +53,40 @@ function duckMusic(talking: boolean) {
   if (musicActive()) rampMusic(talking ? MUSIC_DUCKED : MUSIC_VOLUME);
 }
 
-/** Toca a trilha de ganhador (linha, cartela cheia, jackpot). Se já estiver tocando, continua. */
-export function playWinnerMusic() {
-  if (musicActive()) return;
+/**
+ * Toca a trilha de ganhador. `line` 1 ou 2 = versão curta; 3 ou sem valor (jackpot) = trilha inteira.
+ * Se já estiver tocando, continua — e uma curta vira inteira se sair cartela cheia/jackpot.
+ */
+export function playWinnerMusic(line?: number) {
+  const short = line === 1 || line === 2;
+  if (musicActive()) {
+    if (!short && musicShort) {
+      clearTimeout(musicCut);
+      musicShort = false;
+      duckMusic(playing || queue.length > 0); // desfaz um fade-out curto que já tenha começado
+    }
+    return;
+  }
   const audio = (music ??= new Audio());
   clearInterval(musicFade);
+  clearTimeout(musicCut);
+  musicShort = short;
+  musicStartedAt = Date.now();
   audio.src = WINNER_MUSIC;
   audio.currentTime = 0;
   // Com narração tocando ou na fila, já entra baixa (sem estouro no começo).
   audio.volume = playing || queue.length ? MUSIC_DUCKED : MUSIC_VOLUME;
   audio.play().catch(() => {});
+  if (short) musicCut = setTimeout(() => stopWinnerMusic(LINE_MUSIC_FADE_MS), LINE_MUSIC_MS);
 }
 
-function stopWinnerMusic() {
+function stopWinnerMusic(fadeMs = MUSIC_FADE_OUT_MS) {
+  clearTimeout(musicCut);
   if (!musicActive()) return;
-  rampMusic(0, MUSIC_FADE_OUT_MS, () => music?.pause());
+  rampMusic(0, fadeMs, () => music?.pause());
 }
 
-type Clip = { kind: "ball" | "prize"; src: string };
+type Clip = { kind: "ball" | "prize"; src: string; at?: number };
 
 let queue: Clip[] = [];
 let playing = false;
@@ -92,7 +116,10 @@ function playNext() {
     if (!queue.length) duckMusic(false);
     playNext();
   };
-  duckMusic(true);
+  // Próxima bola (sorteada depois do prêmio) começou a ser narrada: a trilha curta de linha sai na hora.
+  // A bola que fechou a linha pode ainda estar na fila — essa não corta.
+  if (clip.kind === "ball" && musicShort && (clip.at ?? 0) > musicStartedAt) stopWinnerMusic(LINE_MUSIC_FADE_MS);
+  else duckMusic(true);
   const guard = setTimeout(finish, MAX_SOUND_MS);
   finishCurrent = finish;
   audio.addEventListener("ended", finish);
@@ -130,18 +157,26 @@ export function unlockVoice() {
 }
 
 export function speakBall(number: number) {
-  if (number >= 1 && number <= 90) enqueue({ kind: "ball", src: `/audio/${DIR}/${number}.mp3` });
+  if (number >= 1 && number <= 90) enqueue({ kind: "ball", src: `/audio/${DIR}/${number}.mp3`, at: Date.now() });
 }
 
 export function speakPrize(line: number) {
   const file = line === 3 ? "win_bingo.mp3" : line === 2 ? "win_line2.mp3" : line === 1 ? "win_line1.mp3" : "";
   if (!file) return;
   enqueue({ kind: "prize", src: `/audio/${DIR}/${file}` });
-  playWinnerMusic();
+  playWinnerMusic(line);
 }
 
-/** Para a narração. `keepMusic`: deixa a trilha de ganhador terminar (ex.: fim do sorteio). */
+/**
+ * Para a narração. `keepMusic` (fim do sorteio): descarta só as bolas pendentes e deixa a fala
+ * do prêmio ("¡Bingo! Tenemos un gran ganador") terminar, junto com a trilha de ganhador.
+ */
 export function stopVoice(opts?: { keepMusic?: boolean }) {
+  if (opts?.keepMusic) {
+    // não interrompe o que está tocando (a bola que fechou a cartela dura ~1s; depois vem o prêmio)
+    queue = queue.filter(clip => clip.kind === "prize");
+    return;
+  }
   queue = [];
   player?.pause();
   finishCurrent?.();
