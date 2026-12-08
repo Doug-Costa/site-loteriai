@@ -5,16 +5,16 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  BadgeCheck,
+  CalendarDays,
   ChevronRight,
   Gift,
+  Radio,
   ShieldCheck,
   Sparkles,
   Ticket,
   Trophy,
-  Users,
-  WalletCards,
   Zap,
+  type LucideIcon,
 } from 'lucide-react';
 import { Header } from './header';
 import { AuthModal } from './auth-modal';
@@ -24,28 +24,25 @@ import { SiteFooter } from './site-footer';
 import { telegramLogin } from '@/lib/api';
 import { theme, THEME_ID } from '@/lib/theme';
 import { LoteriaiHero } from './loteriai-hero';
-import { t, tf, money, LOCALE, IS_PYG } from '@/lib/i18n';
+import { t, money, IS_PYG } from '@/lib/i18n';
 import { useHomeData } from '@/lib/use-home-data';
-import type { HomeWinner } from '@/lib/home-data';
 
 // Próximos sorteios vêm do backend via cache de 5 min do servidor Next
 // (lib/home-data.ts, /api/home).
 //
-// POZO E GANADORES — AGUARDANDO A ROTA NO BACKEND:
-// enquanto GET /bingo/tvapp/home-summary não existir, o pozo e os ganhadores
-// usam os valores de exemplo abaixo. Para ativar os dados reais:
+// POZO — AGUARDANDO A ROTA NO BACKEND:
+// enquanto GET /bingo/tvapp/home-summary não existir, o pozo usa o valor
+// de exemplo abaixo. Para ativar os dados reais:
 //   1) descomente o bloco "home-summary" em lib/home-data.ts;
 //   2) em HomePage, troque as linhas "EXEMPLO" pelas comentadas "REAL".
-const todayAt = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
 const EXAMPLE_JACKPOT = IS_PYG ? 250000000 : 25000;
-const EXAMPLE_WINNERS: HomeWinner[] = IS_PYG ? [
-  { id: 'ex1', name: 'María G.', line: '3', prize: 100000000, drawAt: todayAt(15, 42) },
-  { id: 'ex2', name: 'José R.', line: '2', prize: 10000000, drawAt: todayAt(13, 18) },
-  { id: 'ex3', name: 'Laura M.', line: '1', prize: 2000000, drawAt: todayAt(11, 5) },
-] : [
-  { id: 'ex1', name: 'Flávia G.', line: '3', prize: 5000, drawAt: todayAt(15, 42) },
-  { id: 'ex2', name: 'Carlos A.', line: '2', prize: 2000, drawAt: todayAt(13, 18) },
-  { id: 'ex3', name: 'Marcos S.', line: '1', prize: 1000, drawAt: todayAt(11, 5) },
+
+// Passo a passo do painel "Como jogar" (textos em português; o espanhol vem do i18n).
+const HOW_TO_PLAY: [LucideIcon, string, string][] = [
+  [CalendarDays, 'Escolha o sorteio', 'Veja os próximos sorteios e os prêmios de cada rodada.'],
+  [Ticket, 'Compre suas cartelas', 'Escolha a quantidade e confirme a compra.'],
+  [Radio, 'Acompanhe ao vivo', 'Suas cartelas são marcadas sozinhas a cada bola.'],
+  [Trophy, 'Linha, duas linhas ou bingo', 'Completou? O prêmio é seu.'],
 ];
 
 export function HomePage() {
@@ -53,9 +50,7 @@ export function HomePage() {
   const searchParams = useSearchParams();
   const home = useHomeData();
   const jackpot = money(EXAMPLE_JACKPOT); // EXEMPLO
-  const winners = EXAMPLE_WINNERS; // EXEMPLO
   // const jackpot = home.data?.jackpot ? money(home.data.jackpot) : home.loading ? '…' : '—'; // REAL
-  // const winners = (home.data?.winners ?? []).slice(0, 3); // REAL
 
   // Efeito para login automático via Telegram ou Seamless
   useEffect(() => {
@@ -172,43 +167,25 @@ export function HomePage() {
         </section>
 
         <section className="lower-grid">
-          <article className="panel winners">
+          <article className="panel how-to-play">
             <div className="panel-title">
               <h2>
-                <Trophy />
-                {t('Últimos ganhadores')}
+                <Sparkles />
+                {t('Como jogar')}
               </h2>
-              <button>{t('Ver todos')}</button>
             </div>
-            {winners.map((winner, i) => (
-              <div className="winner-row" key={winner.id}>
-                <span className={`avatar av${i + 1}`}>{winner.name.charAt(0)}</span>
-                <strong>{winner.name}</strong>
-                <span>{prizeName(winner)}</span>
-                <b>{money(winner.prize)}</b>
-                <small>{whenLabel(winner.drawAt)}</small>
-              </div>
-            ))}
-            {!home.loading && !winners.length && (
-              <div className="winner-row winner-empty"><span>{t('Os ganhadores dos próximos sorteios aparecerão aqui.')}</span></div>
-            )}
-            <div className="crowd">
-              <div>
-                <Users />
-                <b>+10.000</b>
-                <small>{t('jogadores online')}</small>
-              </div>
-              <div>
-                <BadgeCheck />
-                <b>{t('Sorteios')}</b>
-                <small>{t('todos os dias')}</small>
-              </div>
-              <div>
-                <WalletCards />
-                <b>{t('Prêmios')}</b>
-                <small>{t('milionários')}</small>
-              </div>
-            </div>
+            <ol className="how-steps">
+              {HOW_TO_PLAY.map(([Icon, title, text], i) => (
+                <li key={title}>
+                  <span className="how-num">{i + 1}</span>
+                  <Icon className="how-icon" />
+                  <div>
+                    <strong>{t(title)}</strong>
+                    <small>{t(text)}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </article>
           <article className="buy-card">
             <div>
@@ -263,25 +240,6 @@ export function HomePage() {
       <AuthModal />
     </>
   );
-}
-
-function prizeName(winner: HomeWinner) {
-  const line = String(winner.line).toLowerCase();
-  if (line === '3' || line.includes('bingo') || line.includes('cheia')) return t('Bingo');
-  const n = line.match(/[12]/)?.[0];
-  return n ? tf('{n}ª Linha', { n }) : winner.line;
-}
-
-function whenLabel(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const time = date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-  const day = (d: Date) => d.toDateString();
-  const today = new Date();
-  const yesterday = new Date(today.getTime() - 86_400_000);
-  if (day(date) === day(today)) return tf('Hoje, {time}', { time });
-  if (day(date) === day(yesterday)) return tf('Ontem, {time}', { time });
-  return date.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' }) + ', ' + time;
 }
 
 /*

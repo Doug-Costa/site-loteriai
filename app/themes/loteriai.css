@@ -998,3 +998,10 @@ html[data-theme="loteriai"] .mega-ball .ball-idle b{font-size:11cqw!important}
 html[data-theme="loteriai"] .mega-ball button.ball-login b{font-size:8.5cqw!important;color:var(--lt-red)}
 html[data-theme="loteriai"] .mega-ball button.ball-login small{font-size:5.2cqw!important;color:var(--lt-navy)}
 html[data-theme="loteriai"] .mega-ball button.ball-login:hover{transform:scale(1.04);transition:transform .15s}
+
+/* Painel "Como jogar" nas cores da Loteria I. */
+html[data-theme="loteriai"] .how-steps li{border-bottom-color:var(--lt-line-soft)}
+html[data-theme="loteriai"] .how-num{background:var(--lt-navy-grad);border:2px solid var(--lt-gold)}
+html[data-theme="loteriai"] .how-icon{color:var(--lt-gold)}
+html[data-theme="loteriai"] .how-steps strong{color:var(--lt-navy);font-family:var(--lt-serif)}
+html[data-theme="loteriai"] .how-steps small{color:var(--lt-muted)}
