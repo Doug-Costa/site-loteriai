@@ -24,18 +24,11 @@ import { SiteFooter } from './site-footer';
 import { telegramLogin } from '@/lib/api';
 import { theme, THEME_ID } from '@/lib/theme';
 import { LoteriaiHero } from './loteriai-hero';
-import { t, money, IS_PYG } from '@/lib/i18n';
+import { t, money } from '@/lib/i18n';
 import { useHomeData } from '@/lib/use-home-data';
 
-// Próximos sorteios vêm do backend via cache de 5 min do servidor Next
-// (lib/home-data.ts, /api/home).
-//
-// POZO — AGUARDANDO A ROTA NO BACKEND:
-// enquanto GET /bingo/tvapp/home-summary não existir, o pozo usa o valor
-// de exemplo abaixo. Para ativar os dados reais:
-//   1) descomente o bloco "home-summary" em lib/home-data.ts;
-//   2) em HomePage, troque as linhas "EXEMPLO" pelas comentadas "REAL".
-const EXAMPLE_JACKPOT = IS_PYG ? 250000000 : 25000;
+// Próximos sorteios e pozo acumulado vêm do backend (GET /bingo/tvapp/home-summary)
+// via cache de 5 min do servidor Next (lib/home-data.ts, /api/home).
 
 // Passo a passo do painel "Como jogar" (textos em português; o espanhol vem do i18n).
 const HOW_TO_PLAY: [LucideIcon, string, string][] = [
@@ -49,8 +42,7 @@ export function HomePage() {
   const { user, openAuth, setUser } = useApp();
   const searchParams = useSearchParams();
   const home = useHomeData();
-  const jackpot = money(EXAMPLE_JACKPOT); // EXEMPLO
-  // const jackpot = home.data?.jackpot ? money(home.data.jackpot) : home.loading ? '…' : '—'; // REAL
+  const jackpot = home.data?.jackpot ? money(home.data.jackpot) : home.loading ? '…' : '—';
 
   // Efeito para login automático via Telegram ou Seamless
   useEffect(() => {

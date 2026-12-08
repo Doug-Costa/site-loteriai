@@ -19,22 +19,21 @@ export async function loadHomeData(): Promise<HomeData> {
   const roomId = process.env.NEXT_PUBLIC_ROOM_ID || "room-001";
   if (!base) throw new Error("NEXT_PUBLIC_API_URL não configurada.");
 
-  // ── home-summary: DESCOMENTAR quando o backend tiver GET /bingo/tvapp/home-summary
-  // const response = await fetch(`${base}/bingo/tvapp/home-summary?roomId=${encodeURIComponent(roomId)}`, {
-  //   next: { revalidate: HOME_REVALIDATE, tags: ["home-summary"] },
-  // });
-  // if (response.ok) {
-  //   const data = await response.json();
-  //   return {
-  //     updatedAt: String(data.updatedAt ?? new Date().toISOString()),
-  //     jackpot: Number(data.jackpot) > 0 ? Number(data.jackpot) : null,
-  //     draws: Array.isArray(data.draws) ? data.draws : [],
-  //     winners: Array.isArray(data.winners) ? data.winners : [],
-  //   };
-  // }
+  // ── home-summary (GET /bingo/tvapp/home-summary): pozo + próximos sorteios + ganhadores.
+  const response = await fetch(`${base}/bingo/tvapp/home-summary?roomId=${encodeURIComponent(roomId)}`, {
+    next: { revalidate: HOME_REVALIDATE, tags: ["home-summary"] },
+  });
+  if (response.ok) {
+    const data = await response.json();
+    return {
+      updatedAt: String(data.updatedAt ?? new Date().toISOString()),
+      jackpot: Number(data.jackpot) > 0 ? Number(data.jackpot) : null,
+      draws: Array.isArray(data.draws) ? data.draws : [],
+      winners: Array.isArray(data.winners) ? data.winners : [],
+    };
+  }
 
-  // Sem /home-summary: só os próximos sorteios (pozo e ganhadores ficam com
-  // os exemplos de components/home-page.tsx).
+  // Se o home-summary falhar: só os próximos sorteios (o pozo mostra "—").
   const fallback = await fetch(`${base}/bingo/tvapp/next-draws`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
