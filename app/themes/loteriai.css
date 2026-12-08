@@ -982,3 +982,19 @@ html[data-theme="loteriai"] .pos-live .pos-room .mega-ball:before{inset:-22px}
   html[data-theme="loteriai"] .pos-live .pos-room-main{gap:18px}
   html[data-theme="loteriai"] .pos-live .pos-room .mega-ball:before{inset:-16px}
 }
+
+/* Cartelinha dos próximos sorteios nas cores da Loteria I. */
+html[data-theme="loteriai"] .mini-card{--mc:var(--lt-navy);border-color:var(--mc);box-shadow:0 0 0 2px var(--lt-gold),0 4px 10px rgba(110,80,10,.3)}
+html[data-theme="loteriai"] .mini-card.red{--mc:var(--lt-red)}
+html[data-theme="loteriai"] .mini-card.gold{--mc:#b8860b}
+html[data-theme="loteriai"] .mini-card b{font-family:var(--lt-serif)}
+html[data-theme="loteriai"] .draw-card h2.draw-when{color:var(--lt-red);font-family:var(--lt-serif)}
+/* Bola central sem sorteio (contagem / login) no disco branco da bola. */
+html[data-theme="loteriai"] .mega-ball .ball-idle{display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:1.5cqw;width:58cqw;height:58cqw;border-radius:50%;color:var(--lt-navy);
+  background:radial-gradient(circle at 38% 30%,#fff 0,#fbfaf6 55%,#e9e4d6 100%);border:max(4px,1.6cqw) solid var(--lt-gold);
+  box-shadow:0 0 0 max(2px,.8cqw) #fff6d2,0 4px 10px rgba(0,0,0,.28),inset 0 -6px 12px rgba(150,120,50,.18);padding:0 4cqw}
+html[data-theme="loteriai"] .mega-ball .ball-idle small{font-size:4.4cqw!important;color:var(--lt-red)}
+html[data-theme="loteriai"] .mega-ball .ball-idle b{font-size:11cqw!important}
+html[data-theme="loteriai"] .mega-ball button.ball-login b{font-size:8.5cqw!important;color:var(--lt-red)}
+html[data-theme="loteriai"] .mega-ball button.ball-login small{font-size:5.2cqw!important;color:var(--lt-navy)}
+html[data-theme="loteriai"] .mega-ball button.ball-login:hover{transform:scale(1.04);transition:transform .15s}

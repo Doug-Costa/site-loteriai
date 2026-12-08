@@ -288,9 +288,9 @@ export default function LivePage() {
     {!user && !seamless && <div className="live-login"><WifiOff /><p>{t("Entre para conectar suas cartelas e acompanhar o sorteio.")}</p><button onClick={() => openAuth("login")}>{t("Entrar")}</button></div>}
     {user && connectionError && <div className="live-login sse-error"><WifiOff /><p><b>{t("Falha na conexão:")}</b> {connectionError}</p></div>}
     {user && !connected && !demoMode && !connectionError && <div className="live-waiting panel"><div className="loader" /><h2>{t("Conectando ao sorteio...")}</h2></div>}
-    <section className={`live-board ${connected ? "connected-board" : "disconnected-board"} ${demoMode ? "demo-on" : "demo-off"}`}>
+    <section className={`live-board ${connected || (!user && !seamless) ? "connected-board" : "disconnected-board"} ${demoMode ? "demo-on" : "demo-off"}`}>
       <aside className="prizes panel"><div className={`jackpot-live ${prizeState(0,wonLines,drawActive)}`}><span>💰</span><small>{t("ACUMULADO")}</small><strong>{money(jackpot)}</strong></div>{[[t("PRÊMIO 1"),prizes.line1,1],[t("PRÊMIO 2"),prizes.line2,2],[t("PRÊMIO 3"),prizes.line3,3]].map(item => <div className={`prize-line ${prizeState(Number(item[2]),wonLines,drawActive)}`} key={item[0]}><small>{item[0]}</small><strong>{money(Number(item[1]))}</strong></div>)}<div className="info-squares"><span><Clover />{t("BOLAS")}<b>{balls.length}/90</b></span><span>{THEME_ID === "loteriai" ? <Trophy /> : "🏆 "}{t("TOTAL")}<b>{money(prizes.line1 + prizes.line2 + prizes.line3 + jackpot)}</b></span></div></aside>
-      <section className="number-stage panel"><h2>{t("★ NÚMERO SORTEADO ★")}</h2><div className="mega-ball" key={THEME_ID === "loteriai" ? `ball-${current}` : undefined}><span>{current || "—"}</span></div><div className="next-numbers"><div><small>{t("ÚLTIMAS")}<br />{t("BOLAS")}</small>{lastBalls.map((number, index) => <b className={`ball ${["red","gold","purple"][index]}`} key={`${number}-${index}`}>{number}</b>)}</div></div><div className="balls-counter"><Clover/><span><b>{balls.length}</b> {t("bolas sorteadas de 90")}</span></div></section>
+      <section className="number-stage panel"><h2>{t("★ NÚMERO SORTEADO ★")}</h2><div className="mega-ball" key={THEME_ID === "loteriai" ? `ball-${current}` : undefined}>{current ? <span>{current}</span> : <BallIdle mode={!user ? (seamless ? "wait" : "login") : drawActive ? "wait" : "next"} onLogin={() => openAuth("login")} />}</div><div className="next-numbers"><div><small>{t("ÚLTIMAS")}<br />{t("BOLAS")}</small>{lastBalls.map((number, index) => <b className={`ball ${["red","gold","purple"][index]}`} key={`${number}-${index}`}>{number}</b>)}</div></div><div className="balls-counter"><Clover/><span><b>{balls.length}</b> {t("bolas sorteadas de 90")}</span></div></section>
       <aside className="players panel"><div className="players-head"><b>{t("CUPOM")}</b><b>{t("JOGADOR")}</b><b>{t("PEDRAS QUE FALTAM")}</b></div>{orderedTopWinners.length ? orderedTopWinners.map(({item,left,key,missing}) => <div className="player-row" key={key}><b>{item.ticketId?.slice(-6) || "—"}</b><strong>{item.playerName || t("Jogador")}<small>{prizeLabel(item.targetPrize)}</small></strong><span>{missing.length ? missing.map(number => <i key={number}>{number}</i>) : <i>{left}</i>}</span></div>) : <div className="top-empty">{t("Aguardando jogadores próximos de ganhar...")}</div>}</aside>
       <section className="ball-history panel"><h2>{t("☘ NÚMEROS SORTEADOS ☘")}</h2><div>{Array.from({length:90},(_,index)=>index+1).map(number => <span className={ballSet.has(number) ? (number === current ? "current" : "drawn") : ""} key={number}>{number}</span>)}</div></section>
       {!orderedCards.length && THEME_ID === "loteriai" && <LivePromo onBuy={() => user ? location.assign("/draws") : openAuth("register")} />}
@@ -454,4 +454,32 @@ function extractWinnerItems(data:any):any[]{
   if(candidate&&typeof candidate==="object")return [candidate];
   if(data.playerName||data.name||data.ticketId)return [data];
   return [{playerName:t("Ganhador"),share:data.prize??data.prizeAmount??data.value??data.amount}];
+}
+
+/**
+ * Conteúdo da bola central quando ainda não saiu nenhuma bola:
+ *  - "login": jogador não logado -> convite para entrar (clicável);
+ *  - "next":  sem sorteio em andamento -> contagem regressiva do próximo;
+ *  - "wait":  sorteio começando / sessão conectando -> "—".
+ */
+function BallIdle({ mode, onLogin }: { mode: "login" | "next" | "wait"; onLogin: () => void }) {
+  const [draws, setDraws] = useState<{ scheduledAt: string }[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (mode !== "next") return;
+    const load = () => fetch("/api/next-draws").then(r => r.json()).then(data => Array.isArray(data) && setDraws(data)).catch(() => {});
+    load();
+    const refresh = setInterval(load, 60_000);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => { clearInterval(refresh); clearInterval(tick); };
+  }, [mode]);
+
+  if (mode === "login") {
+    return <button type="button" className="ball-idle ball-login" onClick={onLogin}><b>{t("Faça login")}</b><small>{t("para assistir ao vivo")}</small></button>;
+  }
+  const next = draws.map(d => new Date(d.scheduledAt).getTime()).filter(at => at > now).sort((a, b) => a - b)[0];
+  if (mode === "wait" || !next) return <span>—</span>;
+  const total = Math.floor((next - now) / 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return <span className="ball-idle"><small>{t("PRÓXIMO SORTEIO")}</small><b>{pad(Math.floor(total / 3600))}:{pad(Math.floor(total % 3600 / 60))}:{pad(total % 60)}</b></span>;
 }
